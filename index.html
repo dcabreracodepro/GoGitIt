@@ -581,7 +581,7 @@ const open = new Set();
 const $ = id => document.getElementById(id);
 
 function matches(d){
-  if (S.genre !== "All" && d.genre !== S.genre) return false;
+  if (S.genre === "New" ? !d.isNew : (S.genre !== "All" && d.genre !== S.genre)) return false;
   if (S.diff && d.diff !== S.diff) return false;
   if (S.model && d.model !== S.model) return false;
   if (S.savedOnly && !saved.has(d.id)) return false;
@@ -598,7 +598,7 @@ function card(d, i){
   return `<article class="card${isSaved ? " is-saved" : ""}">
   <div class="chead">
     <span class="rank">${String(i+1).padStart(2,"0")}</span>
-    <span class="genre">${esc(d.genre)}</span>${d.isNew ? '<span class="new">New</span>' : ""}
+    <span class="genre">${esc(d.genre)}</span>${d.isNew ? '<span class="new">New · ' + esc(new Date(d.added + "T12:00:00Z").toLocaleDateString("en-US", {month:"short", day:"numeric", timeZone:"UTC"})) + '</span>' : ""}
     <button class="star" type="button" data-save="${esc(d.id)}" aria-pressed="${isSaved}" aria-label="${isSaved ? "Remove from saved" : "Save for later"}: ${esc(d.name)}">${I.star}</button>
   </div>
   <h2 class="idea">${esc(d.idea)}</h2>
@@ -634,9 +634,9 @@ function card(d, i){
 
 function render(){
   drawLive();
-  const list = DATA.filter(matches).sort((a,b) => b[S.sort] - a[S.sort] || a.name.localeCompare(b.name));
+  const list = DATA.filter(matches).sort((a,b) => (S.genre === "New" ? String(b.added || "").localeCompare(String(a.added || "")) : 0) || b[S.sort] - a[S.sort] || a.name.localeCompare(b.name));
   $("savedN").textContent = saved.size;
-  $("count").textContent = list.length + (list.length === 1 ? " idea" : " ideas") + " · " + SORTS[S.sort] + " first" + (S.genre !== "All" ? " · " + S.genre : "") + (S.savedOnly ? " · saved only" : "");
+  $("count").textContent = list.length + (list.length === 1 ? " idea" : " ideas") + (S.genre === "New" ? " added in the last 7 days · newest first" : " · " + SORTS[S.sort] + " first") + (S.genre === "New" ? "" : S.genre !== "All" ? " · " + S.genre : "") + (S.savedOnly ? " · saved only" : "");
   if (!list.length) {
     const none = S.savedOnly && !saved.size;
     $("grid").innerHTML = `<div class="empty" style="grid-column:1/-1">${none ? "Nothing saved yet. Tap the star on any idea to keep it here." : "No ideas on this list match."}${S.q ? `<br><a class="btn" style="margin-top:10px" href="${esc(ghUrl(S.q))}" target="_blank" rel="noopener">Search all of GitHub live ${I.out}</a>` : ""}<br><button class="btn ghost" type="button" id="reset">Show everything</button></div>`;
@@ -646,9 +646,9 @@ function render(){
 }
 
 function chips(){
-  const counts = {All: DATA.length};
+  const counts = {All: DATA.length, New: DATA.filter(d => d.isNew).length};
   DATA.forEach(d => counts[d.genre] = (counts[d.genre] || 0) + 1);
-  $("chips").innerHTML = ["All", ...GENRES].filter(g => counts[g]).map(g =>
+  $("chips").innerHTML = ["All", "New", ...GENRES].filter(g => counts[g]).map(g =>
     `<button class="chip" type="button" data-genre="${esc(g)}" aria-pressed="${S.genre === g}">${esc(g)}<span class="num">${counts[g]}</span></button>`).join("");
 }
 
